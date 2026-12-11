@@ -1,3 +1,4 @@
+// Plugin versions are maintained centrally in gradle/libs.versions.toml.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,6 +7,7 @@ plugins {
 
 android {
     namespace = "com.example.iotparkingapp"
+    // API level used to compile the app; minSdk is the oldest supported Android version.
     compileSdk = 36
 
     defaultConfig {
@@ -27,6 +29,8 @@ android {
             )
         }
     }
+
+    // Keep Java and Kotlin bytecode targets aligned.
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -34,11 +38,14 @@ android {
     kotlinOptions {
         jvmTarget = "11"
     }
+
+    // This project uses Jetpack Compose for its UI.
     buildFeatures {
         compose = true
     }
 }
 
+// Android UI libraries, tests, and the Retrofit/Gson client used by ParkingApi.
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -56,6 +63,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-    implementation("com.squareup.retrofit2:retrofit:2.11.0") //IoT Additions
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
 }

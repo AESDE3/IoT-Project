@@ -42,6 +42,7 @@ import java.io.IOException
 
 private const val POLL_INTERVAL_MS = 1_000L
 
+// Hosts the Compose UI and applies the app theme plus system-bar insets.
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,20 +57,26 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+// Fetches the latest spot states and displays the lot plus connection status.
 @Composable
 fun ParkingScreen(modifier: Modifier = Modifier) {
+    // Compose observes these values and redraws the screen when they change.
     var spots by remember { mutableStateOf(emptyList<ParkingSpot>()) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
 
+    // Start with a request immediately, then poll again after each response.
+    // LaunchedEffect cancels this loop automatically when the screen leaves composition.
     LaunchedEffect(Unit) {
         while (true) {
             try {
                 spots = ParkingApi.instance.getSpots()
                 loadError = null
             } catch (exception: IOException) {
+                // Keep the last successful data visible and report network failures.
                 loadError = exception.localizedMessage ?: "Could not connect to the server"
             } catch (exception: HttpException) {
+                // Report unsuccessful HTTP responses, such as a server error.
                 loadError = "Server returned HTTP ${exception.code()}"
             } finally {
                 isLoading = false
@@ -120,6 +127,7 @@ fun ParkingScreen(modifier: Modifier = Modifier) {
     }
 }
 
+// Draws the fixed two-space prototype as a top-down corner of a parking lot.
 @Composable
 private fun ParkingLot(spots: List<ParkingSpot>) {
     val curbColor = Color(0xFFE2C779)
@@ -175,6 +183,7 @@ private fun ParkingLot(spots: List<ParkingSpot>) {
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // Keep both prototype bays visible even if the API omits a row.
                     (1..2).forEach { spotId ->
                         val spot = spots.firstOrNull { it.spot_id == spotId }
                         ParkingBay(
@@ -205,6 +214,7 @@ private fun ParkingLot(spots: List<ParkingSpot>) {
     }
 }
 
+// Uses occupied = null for a spot missing from the latest API response.
 @Composable
 private fun ParkingBay(spotId: Int, occupied: Boolean?, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(14.dp)
@@ -275,6 +285,7 @@ private fun ParkingBay(spotId: Int, occupied: Boolean?, modifier: Modifier = Mod
     }
 }
 
+// A small Compose drawing used to represent a car in an occupied bay.
 @Composable
 private fun MiniCar() {
     val shape = RoundedCornerShape(18.dp)
