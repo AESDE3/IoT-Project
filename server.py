@@ -7,8 +7,8 @@ app = FastAPI()
 def get_conn():
     return mysql.connector.connect(
         host="localhost",
-        user="root",          # your DB user
-        password="password",  # your DB password
+        user="iot_app",          # your DB user
+        password="choose-your-own-password",  # your DB password
         database="iot_parking" # your DB name
     )
 

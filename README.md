@@ -1,19 +1,19 @@
 # IoT Parking Space Detection System
 
-A parking space detection system built on a **Raspberry Pi Pico W**. IR sensors detect whether each parking space is occupied, a small backend stores the status, and an **Android app** shows which spaces are free.
+A parking space detection system built on a **Raspberry Pi Pico W**. Two sensors detect whether the prototype's parking spaces are occupied, a small backend stores the status, and an **Android app** shows which spaces are free.
 
-> **Status: work in progress.** The Pico firmware currently runs a FreeRTOS LED blink test, and the backend API and Android app skeleton are in place. Reading the IR sensors and sending data over Wi-Fi are not implemented yet. See [Current status](#current-status).
+> **Status: work in progress.** The Pico firmware currently runs a FreeRTOS LED blink test, and the Android app displays the two-space lot using data from the backend API. Reading occupancy from both sensors and sending it over Wi-Fi are not implemented yet. See [Current status](#current-status).
 
 ## How it works
 
 ```text
-IR sensors ──> Raspberry Pi Pico W ──(Wi-Fi, planned)──> Server (FastAPI) <──> MySQL
+Two sensors ──> Raspberry Pi Pico W ──(Wi-Fi, planned)──> Server (FastAPI) <──> MySQL
                                                               ^
                                                               │ HTTP GET /api/spots (JSON)
                                                          Android app
 ```
 
-1. One IR sensor per parking space detects whether a car is present.
+1. One sensor per space detects whether a car is present in either of the prototype's two spaces.
 2. The Pico W (running FreeRTOS) reads the sensors and reports the status to the server. *(planned)*
 3. The server stores the status in a MySQL table and exposes it through a REST API.
 4. The Android app fetches the status from the API and shows each space as available or occupied.
@@ -34,7 +34,7 @@ IoT-Project/
 │       ├── ParkingApi.kt     # Retrofit client for GET /api/spots
 │       └── ParkingSpot.kt    # Data model matching the API's JSON
 ├── server.py                 # FastAPI backend
-├── database.sql              # MySQL table and initial data (4 spaces)
+├── database.sql              # MySQL table and initial data (2 spaces)
 └── README.md
 ```
 
@@ -49,7 +49,7 @@ IoT-Project/
 ## Hardware
 
 - Raspberry Pi Pico W
-- IR sensors, one per parking space (the database is set up for 4 spaces)
+- Two occupancy sensors, one for each trackable space
 - Micro-USB cable
 
 Sensor wiring and pin assignments will be documented once the sensor code is added.
@@ -91,6 +91,12 @@ USE iot_parking;
 SOURCE database.sql;
 ```
 
+The prototype has two trackable spaces (IDs 1 and 2). If you already imported an earlier four-space version of the database, remove the extra rows once:
+
+```sql
+DELETE FROM parking_spots WHERE spot_id > 2;
+```
+
 **Set the database credentials.** Open `server.py` and edit `get_conn()` so that `host`, `user`, `password` and `database` match your MySQL setup. The defaults are `root` / `password` / `iot_parking`.
 
 **Install dependencies and start the server** (Windows PowerShell):
@@ -115,24 +121,29 @@ On macOS/Linux, activate the environment with `source .venv/bin/activate` instea
 
 Interactive API docs are available at <http://localhost:8000/docs>.
 
-Until the Pico can report its status, you can simulate a car by changing a row manually:
+Until the Pico can report its status, you can simulate a car while the app is running. In a MySQL prompt connected to `iot_parking`, set a space to occupied:
 
 ```sql
+USE iot_parking;
 UPDATE parking_spots SET is_occupied = 1 WHERE spot_id = 2;
+```
+
+The app reads the API again every second. To mark that space available again, run:
+
+```sql
+UPDATE parking_spots SET is_occupied = 0 WHERE spot_id = 2;
 ```
 
 ### 4. Run the Android app
 
-Requirements: a recent version of [Android Studio](https://developer.android.com/studio) (the project uses Android Gradle Plugin 8.13.2) and an Android device or emulator with Android 8.0 (API 26) or newer.
+Requirements: [Android Studio](https://developer.android.com/studio) with support for Android Gradle Plugin 8.7.3 and an Android device or emulator with Android 8.0 (API 26) or newer.
 
 1. Open the **`MobileApp`** folder in Android Studio and wait for the Gradle sync to finish.
-2. Open `app/src/main/java/com/example/iotparkingapp/ParkingApi.kt` and replace `"TODO"` in `BASE_URL` with the server address. It must start with `http://` and end with `/`:
-   - Physical phone (same Wi-Fi as the laptop): `http://<laptop-IP>:8000/` (find the IP with `ipconfig`)
+2. The app polls the server once per second. Set `BASE_URL` in `ParkingApi.kt` to an address the device can reach:
+   - This PC's hotspot (current setup): `http://192.168.137.1:8000/`
    - Android emulator: `http://10.0.2.2:8000/`
-3. Open `MainActivity.kt` and switch from sample data to live data:
-   - Replace the temporary `var spots by remember { ... }` block with the commented-out line `var spots by remember { mutableStateOf<List<ParkingSpot>>(emptyList()) }`.
-   - In the `LaunchedEffect` loop, uncomment `spots = ParkingApi.instance.getSpots()`.
-4. Run the app. It refreshes the list every 10 seconds.
+   - Physical phone on another Wi-Fi network: `http://<laptop-IP>:8000/` (find the IP with `ipconfig`)
+3. Start the backend, then run the app. Change the database row using the SQL commands above; the matching bay should change within about one second.
 
 ## API
 
@@ -143,18 +154,18 @@ Requirements: a recent version of [Android Studio](https://developer.android.com
 ## Current status
 
 - [x] Pico W + FreeRTOS project set up, with a working LED blink test
-- [x] MySQL schema for 4 parking spaces
+- [x] MySQL schema for the prototype's 2 trackable parking spaces
 - [x] REST endpoint `GET /api/spots`
-- [x] Android app skeleton with data model, Retrofit client and a simple spot list
+- [x] Android app with a two-space lot view, Retrofit client and live one-second polling
 - [ ] Read the IR sensors on the Pico
 - [ ] Connect the Pico W to Wi-Fi
 - [ ] Add a server endpoint the Pico can use to update `parking_spots`
 - [ ] Send sensor status from the Pico to the server
-- [ ] Connect the Android app to live server data
-- [ ] Improve the app UI
+- [x] Connect the Android app to live server data with one-second polling
+- [x] Improve the app UI
 
 ## Troubleshooting
 
-- **The app crashes right after enabling live data:** check that `BASE_URL` starts with `http://` and ends with `/`.
+- **The app cannot connect to the server:** check that `BASE_URL` starts with `http://` and ends with `/`, and that the backend is running. Use `10.0.2.2` from the Android emulator, or the laptop's LAN IP from a physical phone.
 - **The phone cannot reach the server:** make sure the phone and laptop are on the same network, the server was started with `--host 0.0.0.0`, and Windows Firewall allows incoming connections on port 8000.
-- **The app shows 5 spaces but the database has 4:** the app currently shows hard-coded sample data until live data is enabled.
+- **The app shows more than 2 spaces:** an older database may still contain rows for spaces 3 and 4. Run `DELETE FROM parking_spots WHERE spot_id > 2;` once in the `iot_parking` database.

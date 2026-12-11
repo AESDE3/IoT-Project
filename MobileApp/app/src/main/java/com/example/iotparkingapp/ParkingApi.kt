@@ -12,7 +12,7 @@ interface ParkingApi {
     suspend fun getSpots(): List<ParkingSpot> //suspend = basically coroutine
 
     companion object {
-        private const val BASE_URL = "TODO" //Laptop-server thingy address here
+        private const val BASE_URL = "http://192.168.137.1:8000/"
 
         val instance = Retrofit.Builder()
             .baseUrl(BASE_URL)
