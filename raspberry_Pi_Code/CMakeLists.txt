@@ -56,7 +56,7 @@ target_include_directories(raspberry_Pi_Code PRIVATE
 
 # Add any user requested libraries
 target_link_libraries(raspberry_Pi_Code
-        pico_cyw43_arch_none      # only needed if you use the onboard LED
+        pico_cyw43_arch_lwip_threadsafe_background      # only needed if you use the onboard LED
         FreeRTOS-Kernel
         FreeRTOS-Kernel-Heap4
         )
