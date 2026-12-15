@@ -12,7 +12,7 @@ interface ParkingApi {
 
     companion object {
         // Use the PC hotspot address on a physical phone; the emulator uses 10.0.2.2.
-        private const val BASE_URL = "http://192.168.1.214:8000/" //for phone pc local ip  |  http://10.0.2.2:8000/ <- for emulation
+        private const val BASE_URL = "http://10.155.215.244:8000/" //for phone pc local ip  |  http://10.0.2.2:8000/ <- for emulation
 
         // Builds one reusable Retrofit client and converts JSON responses to Kotlin objects.
         val instance = Retrofit.Builder()
