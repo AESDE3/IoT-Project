@@ -1,30 +1,35 @@
 # IoT Parking Space Detection
 
-This prototype monitors two parking spaces. The Android app shows whether each space is available, occupied or missing data.
+A Raspberry Pi Pico W monitors two parking spaces with ultrasonic sensors. You can see which spaces are free in the Android app or on the Pico’s built-in web page.
 
-## Current status
+## How it works
 
-- **Hardware** — The ultrasonic sensors have been tested and verified. The current [Pico W firmware](raspberry_Pi_Code/raspberry_Pi_Code.c) uses FreeRTOS to read one sensor (echo on GP2, trigger on GP3) and print distances over USB.
-- **App and backend** — The [Android app](MobileApp/) checks [FastAPI](server.py) about once a second. `GET /api/spots` returns the parking states stored in MySQL. A [simulator](simulate_data.py) can update both spaces for testing.
+The [FreeRTOS firmware](raspberry_Pi_Code/raspberry_Pi_Code.c) reads the sensors one at a time. A distance **under 15 cm** means occupied. If a reading times out, the Pico keeps the previous state.
 
-## TODO — Test real sensor data in the app
+| Parking space | Trigger | Echo |
+| --- | --- | --- |
+| 1 | GP3 | GP2 |
+| 2 | GP7 | GP6 |
 
-- [ ] Stop `simulate_data.py` so it won't overwrite real readings.
-- [ ] Read both sensors on the Pico W. Check the USB output to confirm each sensor maps to the correct bay.
-- [ ] Set the distance threshold for each bay and verify that moving an object changes its occupancy state.
-- [ ] Add an API endpoint to save occupancy updates in MySQL. Send a test update and check `GET /api/spots`.
-- [ ] Connect the Pico W to Wi-Fi and send both bays' states to the server. Check that the API values follow the sensors.
-- [ ] Verify all four combinations in the Android app — both free, only bay 1 occupied, only bay 2 occupied and both occupied.
+The Android app requests `GET /api/spots` about once a second. Each time, [FastAPI](server.py) fetches both states from the Pico’s `/api/occupancy` endpoint over Wi-Fi, updates MySQL and returns the parking spaces to the app.
 
-## Run the demo without hardware
+## Run the system
 
-1. Create a MySQL database named `iot_parking` and run [database.sql](database.sql) in it once. In `server.py`, set `get_conn()` to use a MySQL account with read and update access to `parking_spots`.
-2. From the repository root, install the Python dependencies and start the server.
+Connect the Pico W, computer and phone to the same local network.
+
+1. **Pico W** — Set `WIFI_SSID` and `WIFI_PASSWORD` locally, then build and flash the firmware in [raspberry_Pi_Code](raspberry_Pi_Code/). Open the address printed over USB serial (`http://<pico-ip>/`) to check both sensors in a browser.
+2. **MySQL** — Create the `iot_parking` database and run [database.sql](database.sql) once in it. Configure `get_conn()` in `server.py` with an account that can read and update `parking_spots`.
+3. **FastAPI** — Set `PICO_OCCUPANCY_URL` in `server.py` to `http://<pico-ip>/api/occupancy`. From the repository root, run the following commands.
 
    ```sh
    python -m pip install fastapi "uvicorn[standard]" mysql-connector-python
    python -m uvicorn server:app --host 0.0.0.0 --port 8000
    ```
 
-3. In a second terminal, run `python simulate_data.py`. It changes the parking states in MySQL every three seconds. Refresh [the API response](http://localhost:8000/api/spots) to check the values.
-4. Open `MobileApp` in Android Studio. Set `BASE_URL` in [ParkingApi.kt](MobileApp/app/src/main/java/com/example/iotparkingapp/ParkingApi.kt) to `http://10.0.2.2:8000/` for the emulator or `http://<computer-IP>:8000/` for a phone on the same network. Run the app to see the spaces change.
+4. **Android** — Open [MobileApp](MobileApp/) in Android Studio. Set `BASE_URL` in [ParkingApi.kt](MobileApp/app/src/main/java/com/example/iotparkingapp/ParkingApi.kt) to `http://<computer-ip>:8000/` or `http://10.0.2.2:8000/` for the emulator. Run the app.
+
+## Quick check
+
+Move an object within 15 cm of each sensor in turn. The same bay should change on the Pico’s web page, in the [backend response](http://localhost:8000/api/spots) and in the app.
+
+If the backend returns **HTTP 502**, check that the computer can reach the Pico and that `/api/occupancy` returns both `spot1_occupied` and `spot2_occupied` as `0` or `1`. The [simulator](simulate_data.py) only writes to MySQL, so it cannot replace the Pico for this test.
